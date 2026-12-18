@@ -1,3 +1,22 @@
+// Set this to your Vercel deployment URL (e.g. "https://your-resolver.vercel.app")
+// or open the site with ?resolver=https://your-resolver.vercel.app once.
+const DEFAULT_RESOLVER_BASE = "https://movie-resolver.vercel.app";
+
+function getResolverBase() {
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = params.get("resolver");
+  if (fromQuery) {
+    const clean = fromQuery.replace(/\/+$/, "");
+    try { localStorage.setItem("resolverBase", clean); } catch {}
+    return clean;
+  }
+  try {
+    const saved = localStorage.getItem("resolverBase");
+    if (saved) return saved.replace(/\/+$/, "");
+  } catch {}
+  return DEFAULT_RESOLVER_BASE.replace(/\/+$/, "");
+}
+
 const SERVER_LABELS = {
   CLOUD: "Cloud Direct",
   FSL: "FSL Server",
@@ -101,16 +120,21 @@ async function openMovie(movie) {
   playerModal.classList.remove("hidden");
 
   try {
-    const res = await fetch(`/api/resolve?url=${encodeURIComponent(movie.url)}&source=AUTO`);
+    const base = getResolverBase();
+    const res = await fetch(`${base}/api/resolve?url=${encodeURIComponent(movie.url)}&source=AUTO`);
     const data = await res.json();
     currentAvailable = data.available || {};
     if (!res.ok || !data.url) {
+      openDirectLink.href = movie.url;
+      currentStreamUrl = movie.url;
       playerStatus.textContent = data.error || "No playable server found.";
       renderServerButtons(null);
       return;
     }
     startPlayback(data.url, data.source);
   } catch (err) {
+    openDirectLink.href = movie.url;
+    currentStreamUrl = movie.url;
     playerStatus.textContent = "Failed to resolve stream: " + err.message;
   }
 }
