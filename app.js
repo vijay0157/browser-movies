@@ -28,6 +28,7 @@ let allMovies = [];
 let activeFilter = "ALL";
 let currentStreamUrl = "";
 let currentAvailable = {};
+let failedSources = new Set();
 
 const movieGrid = document.getElementById("movieGrid");
 const emptyState = document.getElementById("emptyState");
@@ -104,14 +105,33 @@ function startPlayback(url, source) {
   openDirectLink.href = url;
   renderServerButtons(source);
   playerStatus.classList.add("hidden");
+  videoPlayer.dataset.source = source || "";
   videoPlayer.src = url;
   videoPlayer.play().catch(() => {});
 }
+
+videoPlayer.addEventListener("error", () => {
+  const curSrc = videoPlayer.dataset.source;
+  if (!curSrc || playerModal.classList.contains("hidden")) return;
+  failedSources.add(curSrc);
+  for (const nextKey of ["FSL", "CLOUD", "PIXELDRAIN", "ZDOWNLOAD"]) {
+    if (!failedSources.has(nextKey) && currentAvailable[nextKey]) {
+      playerStatus.textContent = `${SERVER_LABELS[curSrc] || curSrc} failed in browser, trying ${SERVER_LABELS[nextKey]}...`;
+      playerStatus.classList.remove("hidden");
+      startPlayback(currentAvailable[nextKey], nextKey);
+      return;
+    }
+  }
+  playerStatus.textContent = "Browser could not play this format/server. Try Copy URL / Open Direct in VLC.";
+  playerStatus.classList.remove("hidden");
+});
 
 async function openMovie(movie) {
   modalTitle.textContent = movie.title;
   currentStreamUrl = "";
   currentAvailable = {};
+  failedSources = new Set();
+  videoPlayer.dataset.source = "";
   serverButtons.innerHTML = "";
   videoPlayer.removeAttribute("src");
   videoPlayer.load();
